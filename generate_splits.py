@@ -2,7 +2,7 @@ import os
 import argparse
 from pathlib import Path
 import yaml
-import glob
+import re
 
 
 DATASETS_DIR = None
@@ -36,9 +36,7 @@ def generate_stuff(dataset_path, input_dir, shard_count, output_dir):
         raise ValueError(f"Directory {input_dir} does not exist or empty.")
 
     print("Generating chunks for:", input_dir)
-    name_for_splits = str(input_dir).replace(
-        DATASETS_DIR + "/" + dataset_path + "/", ""
-    )
+    name_for_splits = input_dir.relative_to(Path(DATASETS_DIR) / dataset_path).as_posix()
     # Ensure output directory exists
     final_output_dir = Path(output_dir, name_for_splits)
     final_output_dir.mkdir(parents=True, exist_ok=True)
@@ -47,14 +45,21 @@ def generate_stuff(dataset_path, input_dir, shard_count, output_dir):
     print(f"Total chunks: {len(chunks)}")
 
     # Write each chunk to a file
+    final_name = name_for_splits.replace("/", "_")
     for i, chunk in enumerate(chunks):
-        final_name = name_for_splits.replace("/", "_")
         filename = os.path.join(final_output_dir, f"{final_name}_{i}.txt")
         with open(filename, "w") as f:
             for path in chunk:
                 path = path.replace(DATASETS_DIR, "")
                 f.write(path + "\n")
         print(f"Generated {filename}")
+
+    # A previous run with smaller groups may have left higher-numbered lists.
+    split_name = re.compile(rf"{re.escape(final_name)}_(0|[1-9][0-9]*)\.txt")
+    for entry in final_output_dir.iterdir():
+        match = split_name.fullmatch(entry.name)
+        if match and int(match[1]) >= len(chunks) and entry.is_file():
+            entry.unlink()
 
 
 def main():
