@@ -53,5 +53,5 @@ ROWS=(
 for r in "${ROWS[@]}"; do
   set -- $r
   echo "iso3 $1 iso2 $2"
-  python3 submitter.py --shards-jsonl generated_jobs/$DS/$DS_$1.jsonl --lang $2 --partition $PARTITION --job-limit 10 --time 0:50:00 --mem 224G --cpus 128 --id-field $ID_FIELD --pii-mode extract
+  python3 submitter.py --shards-jsonl "generated_jobs/${DS}/${DS}_${1}.jsonl" --lang $2 --partition $PARTITION --job-limit 10 --time 0:50:00 --mem 224G --cpus 128 --id-field $ID_FIELD --pii-mode extract
 done
