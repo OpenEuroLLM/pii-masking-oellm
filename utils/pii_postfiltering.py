@@ -1,6 +1,7 @@
 import io
 import os
 import json
+import sys
 import zstandard as zstd
 
 PII_FILTER = {
@@ -31,17 +32,19 @@ def transform_output_path(input_path: str) -> str:
 
 def process_jsonl_stream(reader, writer, lang):
     text_reader = io.TextIOWrapper(reader, encoding="utf-8")
-
+    skipped = 0
     for line in text_reader:
         if not line.strip():
             continue
         try:
             record = json.loads(line)
         except json.JSONDecodeError:
+            skipped += 1
             continue
 
         if not should_filter(record.get("name"), lang):
             writer.write((json.dumps(record) + "\n").encode("utf-8"))
+    return skipped
 
 
 def process_file(input_path: str):
@@ -62,23 +65,15 @@ def process_file(input_path: str):
         with open(input_path, "rb") as fin, open(output_path, "wb") as fout:
             with dctx.stream_reader(fin) as reader:
                 with cctx.stream_writer(fout) as writer:
-                    process_jsonl_stream(reader, writer, lang)
+                    skipped = process_jsonl_stream(reader, writer, lang)
 
     else:
-        with open(input_path, "r", encoding="utf-8") as fin, \
-             open(output_path, "w", encoding="utf-8") as fout:
+        with open(input_path, "rb") as fin, open(output_path, "wb") as fout:
+            skipped = process_jsonl_stream(fin, fout, lang)
 
-            for line in fin:
-                if not line.strip():
-                    continue
-                try:
-                    record = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-
-                if not should_filter(record.get("name"), lang):
-                    fout.write(json.dumps(record) + "\n")
-
+    if skipped:
+        unit = "line" if skipped == 1 else "lines"
+        print(f"[WARN] {input_path}: skipped {skipped} invalid JSON {unit}", file=sys.stderr)
     print(f"[OK] {input_path} -> {output_path}")
 
 
