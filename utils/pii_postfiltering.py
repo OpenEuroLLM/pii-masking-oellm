@@ -51,6 +51,8 @@ def process_file(input_path: str):
         return
 
     output_path = transform_output_path(input_path)
+    if os.path.exists(output_path) and os.path.samefile(input_path, output_path):
+        raise ValueError(f"Input and output refer to the same file: {input_path}")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     is_compressed = input_path.endswith(".zst") or input_path.endswith(".zstd")
