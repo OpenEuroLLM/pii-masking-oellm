@@ -13,6 +13,17 @@ with open('env_variables.yaml', 'r') as file:
     POSSIBLE_LANGS = variables["LANGS"]
 
 
+def has_job_history(manifest):
+    if not manifest.exists():
+        return False
+    with manifest.open(encoding="utf-8") as rows:
+        for line in rows:
+            job = json.loads(line)
+            if job["job_id"] is not None or job["status"] != "NOT_STARTED":
+                return True
+    return False
+
+
 def generate_jobs(datasets_file, input_dir, output_dir):
     with open(datasets_file, 'r') as file:
         splits = yaml.safe_load(file)
@@ -27,6 +38,11 @@ def generate_jobs(datasets_file, input_dir, output_dir):
             output_path = Path(output_dir, dataset_name)
             output_path.mkdir(exist_ok=True, parents=True)
             output_file = Path(output_path, f"{dataset_name}_{dataset_lang}.jsonl")
+            # Slurm array indices refer to line numbers in this manifest.
+            if has_job_history(output_file):
+                print(f"Keeping {output_file}: job tracking has started. "
+                      "Use separate split and job directories for a new run.")
+                continue
             with open(output_file, "w", encoding="utf-8") as output_jobs:
                 
                 for directory in value["directories"]:
